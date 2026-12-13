@@ -17,4 +17,7 @@ aws cloudformation create-stack \
   --parameters \
     ParameterKey=KeyName,ParameterValue=YOUR_KEY_PAIR_NAME \
     ParameterKey=DBPassword,ParameterValue=YOUR_STRONG_PASSWORD \
-    ParameterKey=InstanceType,ParameterValue=t3.micro
+    ParameterKey=InstanceType,ParameterValue=t3.micro \
+    ParameterKey=DBInstanceClass,ParameterValue=db.t3.micro \
+    ParameterKey=DBUsername,ParameterValue=admin \
+    ParameterKey=DBName,ParameterValue=appdb
