@@ -2,10 +2,10 @@
 
 ## Overview
 This CloudFormation template (`template.yaml`) provisions a complete networking, compute, and relational database environment in AWS:
-- **Parameters:** `KeyName`, `DBPassword` (`NoEcho: true`), `InstanceType`, `DBInstanceClass`, `DBName`, `DBUsername`, and SSM-resolved Amazon Linux 2023 AMI ID.
-- **Networking:** Custom VPC (`10.0.0.0/16`), Internet Gateway, two public subnets across Availability Zones, public route table, and security groups for HTTP/SSH (`80`, `22`) and MySQL (`3306`).
-- **Compute:** EC2 instance running Apache (`httpd`) installed automatically via `UserData`.
-- **Database:** Amazon RDS MySQL 8.0 instance attached to the same VPC via a `DBSubnetGroup` and `DatabaseSecurityGroup`.
+- **Parameters:** `KeyName`, `DBPassword` (`NoEcho: true`), `InstanceType`, `DBInstanceClass`, `DBName`, `DBUsername`, `VpcCidr`, `PublicSubnet1Cidr`, `PublicSubnet2Cidr`, and SSM-resolved Amazon Linux 2023 AMI ID.
+- **Networking:** Parameterized VPC (`10.0.0.0/16`), Internet Gateway, two public subnets across Availability Zones (`10.0.1.0/24`, `10.0.2.0/24`), public route table, `WebServerSecurityGroup` (ports `80` and `22`), and `DatabaseSecurityGroup` (port `3306` restricted to `WebServerSecurityGroup`).
+- **Compute:** `WebServer` EC2 instance running Apache (`httpd`) installed and started via `UserData`.
+- **Database:** `DBSubnetGroup` and `MySQLDatabase` (RDS MySQL 8.0) attached to the same VPC using `DBInstanceClass`, `DBName`, `DBUsername`, and `DBPassword`.
 - **Outputs:** Exports `WebServerPublicDNS`, `WebServerURL`, and `RDSEndpoint`.
 
 ## Deploy via AWS CLI

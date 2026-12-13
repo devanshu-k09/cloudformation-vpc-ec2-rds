@@ -42,17 +42,32 @@ Parameters:
     Default: admin
     Description: Master username for the RDS MySQL instance
 
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block for the application VPC
+
+  PublicSubnet1Cidr:
+    Type: String
+    Default: 10.0.1.0/24
+    Description: CIDR block for Public Subnet 1
+
+  PublicSubnet2Cidr:
+    Type: String
+    Default: 10.0.2.0/24
+    Description: CIDR block for Public Subnet 2
+
   LatestAmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
     Description: Latest Amazon Linux 2023 AMI ID from SSM Parameter Store
 
 Resources:
-  # 1. VPC, Internet Gateway, Public Subnets & Route Tables
+  # VPC and Internet Gateway for the application network
   AppVPC:
     Type: AWS::EC2::VPC
     Properties:
-      CidrBlock: 10.0.0.0/16
+      CidrBlock: !Ref VpcCidr
       EnableDnsSupport: true
       EnableDnsHostnames: true
       Tags:
@@ -72,11 +87,12 @@ Resources:
       VpcId: !Ref AppVPC
       InternetGatewayId: !Ref InternetGateway
 
+  # Public subnets across two Availability Zones and public routing table
   PublicSubnet1:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref AppVPC
-      CidrBlock: 10.0.1.0/24
+      CidrBlock: !Ref PublicSubnet1Cidr
       AvailabilityZone: !Select [0, !GetAZs ""]
       MapPublicIpOnLaunch: true
       Tags:
@@ -87,7 +103,7 @@ Resources:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref AppVPC
-      CidrBlock: 10.0.2.0/24
+      CidrBlock: !Ref PublicSubnet2Cidr
       AvailabilityZone: !Select [1, !GetAZs ""]
       MapPublicIpOnLaunch: true
       Tags:
@@ -122,7 +138,7 @@ Resources:
       SubnetId: !Ref PublicSubnet2
       RouteTableId: !Ref PublicRouteTable
 
-  # 2. Security Groups (Web Server & RDS MySQL)
+  # Security groups for EC2 web server (port 80/22) and RDS MySQL (port 3306 from Web SG)
   WebServerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -144,7 +160,7 @@ Resources:
   DatabaseSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Allow MySQL traffic from the EC2 web server security group
+      GroupDescription: Allow MySQL port 3306 traffic only from WebServerSecurityGroup
       VpcId: !Ref AppVPC
       SecurityGroupIngress:
         - IpProtocol: tcp
@@ -155,8 +171,8 @@ Resources:
         - Key: Name
           Value: !Sub "${AWS::StackName}-db-sg"
 
-  # 3. EC2 Web Server with UserData
-  WebServerInstance:
+  # EC2 web server running Apache with UserData bootstrap
+  WebServer:
     Type: AWS::EC2::Instance
     DependsOn: VPCGatewayAttachment
     Properties:
@@ -174,7 +190,8 @@ Resources:
           #!/bin/bash
           dnf update -y
           dnf install -y httpd mariadb105
-          systemctl enable --now httpd
+          systemctl enable httpd
+          systemctl start httpd
           cat <<'HTML' > /var/www/html/index.html
           <!DOCTYPE html>
           <html>
@@ -189,7 +206,7 @@ Resources:
         - Key: Name
           Value: !Sub "${AWS::StackName}-web-server"
 
-  # 4. RDS MySQL Subnet Group & Instance in the Same VPC
+  # RDS subnet group and MySQL database instance linked to the VPC
   DBSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
@@ -229,11 +246,11 @@ Resources:
 Outputs:
   WebServerPublicDNS:
     Description: Public DNS name of the EC2 web server
-    Value: !GetAtt WebServerInstance.PublicDnsName
+    Value: !GetAtt WebServer.PublicDnsName
 
   WebServerURL:
     Description: HTTP URL to test the web server
-    Value: !Sub "http://${WebServerInstance.PublicDnsName}"
+    Value: !Sub "http://${WebServer.PublicDnsName}"
 
   RDSEndpoint:
     Description: Endpoint address of the RDS MySQL instance
